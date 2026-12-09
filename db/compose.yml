@@ -1,0 +1,20 @@
+name: academy
+
+services:
+  db:
+    image: postgres:18
+    container_name: academy-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: academy_db
+      POSTGRES_USER: academy_user
+      POSTGRES_PASSWORD: academy_password
+    ports:
+      - "5434:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+      - ./seed.sql:/docker-entrypoint-initdb.d/02_seed.sql
+
+volumes:
+  db-data:

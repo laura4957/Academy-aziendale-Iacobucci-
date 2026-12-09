@@ -1,0 +1,306 @@
+@base = http://localhost:3000/api
+@tokenReferente = {{loginReferente.response.body.token}}
+@tokenDipendente = {{loginDipendente.response.body.token}}
+@idNuovoCorso = {{nuovoCorso.response.body.corso_id}}
+@idDaCompletare = {{daCompletare.response.body.assegnazione_id}}
+@idDaAnnullare = {{daAnnullare.response.body.assegnazione_id}}
+
+### Registrazione di un nuovo dipendente (201)
+POST {{base}}/utenti/register
+Content-Type: application/json
+
+{
+  "nome": "Anna",
+  "cognome": "Neri",
+  "email": "anna.neri.{{$timestamp}}@azienda.it",
+  "password": "Password123!"
+}
+
+### Registrazione con email già usata (409)
+POST {{base}}/utenti/register
+Content-Type: application/json
+
+{
+  "nome": "Giulia",
+  "cognome": "Rossi",
+  "email": "giulia.rossi@azienda.it",
+  "password": "Password123!"
+}
+
+### Registrazione con campi mancanti (400)
+POST {{base}}/utenti/register
+Content-Type: application/json
+
+{
+  "nome": "Anna",
+  "email": "anna@azienda.it"
+}
+
+### Login referente (200)
+# @name loginReferente
+POST {{base}}/utenti/login
+Content-Type: application/json
+
+{
+  "email": "laura.bianchi@azienda.it",
+  "password": "Password123!"
+}
+
+### Login dipendente (200)
+# @name loginDipendente
+POST {{base}}/utenti/login
+Content-Type: application/json
+
+{
+  "email": "giulia.rossi@azienda.it",
+  "password": "Password123!"
+}
+
+### Login con password sbagliata (401)
+POST {{base}}/utenti/login
+Content-Type: application/json
+
+{
+  "email": "giulia.rossi@azienda.it",
+  "password": "sbagliata"
+}
+
+### Elenco dipendenti come referente (200)
+GET {{base}}/utenti/dipendenti
+Authorization: Bearer {{tokenReferente}}
+
+### Elenco dipendenti come dipendente (403)
+GET {{base}}/utenti/dipendenti
+Authorization: Bearer {{tokenDipendente}}
+
+### Elenco dipendenti senza token (401)
+GET {{base}}/utenti/dipendenti
+
+### Elenco categorie (200)
+GET {{base}}/categorie
+Authorization: Bearer {{tokenDipendente}}
+
+### Catalogo corsi (200)
+GET {{base}}/corsi
+Authorization: Bearer {{tokenReferente}}
+
+### Catalogo corsi filtrato: categoria 2, solo attivi (200)
+GET {{base}}/corsi?categoria=2&attivo=true
+Authorization: Bearer {{tokenReferente}}
+
+### Catalogo corsi come dipendente (403)
+GET {{base}}/corsi
+Authorization: Bearer {{tokenDipendente}}
+
+### Dettaglio corso (200)
+GET {{base}}/corsi/1
+Authorization: Bearer {{tokenReferente}}
+
+### Dettaglio corso inesistente (404)
+GET {{base}}/corsi/999
+Authorization: Bearer {{tokenReferente}}
+
+### Nuovo corso (201)
+# @name nuovoCorso
+POST {{base}}/corsi
+Authorization: Bearer {{tokenReferente}}
+Content-Type: application/json
+
+{
+  "titolo": "Antincendio rischio basso",
+  "descrizione": "Prevenzione incendi e uso dell'estintore.",
+  "categoria_id": 1,
+  "durata_ore": 4,
+  "obbligatorio": true
+}
+
+### Nuovo corso con durata 0 (400)
+POST {{base}}/corsi
+Authorization: Bearer {{tokenReferente}}
+Content-Type: application/json
+
+{
+  "titolo": "Corso sbagliato",
+  "categoria_id": 1,
+  "durata_ore": 0
+}
+
+### Modifica del nuovo corso (200)
+PUT {{base}}/corsi/{{idNuovoCorso}}
+Authorization: Bearer {{tokenReferente}}
+Content-Type: application/json
+
+{
+  "titolo": "Antincendio rischio basso - aggiornamento",
+  "descrizione": "Ripasso annuale.",
+  "categoria_id": 1,
+  "durata_ore": 2,
+  "obbligatorio": true
+}
+
+### Disattiva il nuovo corso (200)
+PUT {{base}}/corsi/{{idNuovoCorso}}/disattiva
+Authorization: Bearer {{tokenReferente}}
+
+### Elimina il corso 8, che ha assegnazioni (409)
+DELETE {{base}}/corsi/8
+Authorization: Bearer {{tokenReferente}}
+
+### Elimina il nuovo corso, senza assegnazioni (204)
+DELETE {{base}}/corsi/{{idNuovoCorso}}
+Authorization: Bearer {{tokenReferente}}
+
+### Le mie assegnazioni, come dipendente Giulia (200, solo le sue)
+GET {{base}}/assegnazioni-corsi
+Authorization: Bearer {{tokenDipendente}}
+
+### Le mie assegnazioni completate (200)
+GET {{base}}/assegnazioni-corsi?stato=Completato
+Authorization: Bearer {{tokenDipendente}}
+
+### Tutte le assegnazioni, come referente (200)
+GET {{base}}/assegnazioni-corsi
+Authorization: Bearer {{tokenReferente}}
+
+### Assegnazioni scadute di Paolo (dipendente 6), come referente (200)
+GET {{base}}/assegnazioni-corsi?dipendente=6&stato=Scaduto
+Authorization: Bearer {{tokenReferente}}
+
+### Assegnazioni della categoria Sicurezza con scadenza entro fine anno (200)
+GET {{base}}/assegnazioni-corsi?categoria=1&scadenza_entro=2026-12-31
+Authorization: Bearer {{tokenReferente}}
+
+### Dettaglio di una assegnazione di Giulia, come Giulia (200)
+GET {{base}}/assegnazioni-corsi/12
+Authorization: Bearer {{tokenDipendente}}
+
+### Dettaglio di una assegnazione di Luca, come Giulia (404)
+GET {{base}}/assegnazioni-corsi/2
+Authorization: Bearer {{tokenDipendente}}
+
+### Nuova assegnazione a Giulia (201)
+# @name daCompletare
+POST {{base}}/assegnazioni-corsi
+Authorization: Bearer {{tokenReferente}}
+Content-Type: application/json
+
+{
+  "corso_id": 2,
+  "dipendente_id": 3,
+  "data_scadenza": "2027-06-30"
+}
+
+### Nuova assegnazione con un corso non attivo (409)
+POST {{base}}/assegnazioni-corsi
+Authorization: Bearer {{tokenReferente}}
+Content-Type: application/json
+
+{
+  "corso_id": 8,
+  "dipendente_id": 3,
+  "data_scadenza": "2027-06-30"
+}
+
+### Nuova assegnazione a un referente (400)
+POST {{base}}/assegnazioni-corsi
+Authorization: Bearer {{tokenReferente}}
+Content-Type: application/json
+
+{
+  "corso_id": 2,
+  "dipendente_id": 1,
+  "data_scadenza": "2027-06-30"
+}
+
+### Nuova assegnazione da parte di un dipendente (403)
+POST {{base}}/assegnazioni-corsi
+Authorization: Bearer {{tokenDipendente}}
+Content-Type: application/json
+
+{
+  "corso_id": 2,
+  "dipendente_id": 3,
+  "data_scadenza": "2027-06-30"
+}
+
+### Modifica della scadenza (200)
+PUT {{base}}/assegnazioni-corsi/{{idDaCompletare}}
+Authorization: Bearer {{tokenReferente}}
+Content-Type: application/json
+
+{
+  "data_scadenza": "2027-07-31"
+}
+
+### Giulia completa il corso (200)
+PUT {{base}}/assegnazioni-corsi/{{idDaCompletare}}/completa
+Authorization: Bearer {{tokenDipendente}}
+
+### Giulia completa di nuovo lo stesso corso (409)
+PUT {{base}}/assegnazioni-corsi/{{idDaCompletare}}/completa
+Authorization: Bearer {{tokenDipendente}}
+
+### Giulia prova a completare un corso di Luca (404)
+PUT {{base}}/assegnazioni-corsi/2/completa
+Authorization: Bearer {{tokenDipendente}}
+
+### Il referente prova a completare (403)
+PUT {{base}}/assegnazioni-corsi/{{idDaCompletare}}/completa
+Authorization: Bearer {{tokenReferente}}
+
+### Modifica di una assegnazione già completata (409)
+PUT {{base}}/assegnazioni-corsi/{{idDaCompletare}}
+Authorization: Bearer {{tokenReferente}}
+Content-Type: application/json
+
+{
+  "data_scadenza": "2027-08-31"
+}
+
+### Nuova assegnazione da annullare (201)
+# @name daAnnullare
+POST {{base}}/assegnazioni-corsi
+Authorization: Bearer {{tokenReferente}}
+Content-Type: application/json
+
+{
+  "corso_id": 7,
+  "dipendente_id": 6,
+  "data_scadenza": "2027-06-30"
+}
+
+### Annulla l'assegnazione (200)
+PUT {{base}}/assegnazioni-corsi/{{idDaAnnullare}}/annulla
+Authorization: Bearer {{tokenReferente}}
+
+### Annulla di nuovo (409)
+PUT {{base}}/assegnazioni-corsi/{{idDaAnnullare}}/annulla
+Authorization: Bearer {{tokenReferente}}
+
+### Elimina le due assegnazioni di prova (204)
+DELETE {{base}}/assegnazioni-corsi/{{idDaAnnullare}}
+Authorization: Bearer {{tokenReferente}}
+
+###
+DELETE {{base}}/assegnazioni-corsi/{{idDaCompletare}}
+Authorization: Bearer {{tokenReferente}}
+
+### Statistiche complete, come referente (200)
+GET {{base}}/statistiche/academy
+Authorization: Bearer {{tokenReferente}}
+
+### Statistiche di settembre 2026, categoria Sicurezza (200)
+GET {{base}}/statistiche/academy?mese=2026-09&categoria=1
+Authorization: Bearer {{tokenReferente}}
+
+### Statistiche di un solo dipendente (200)
+GET {{base}}/statistiche/academy?dipendente=3
+Authorization: Bearer {{tokenReferente}}
+
+### Statistiche con mese sbagliato (400)
+GET {{base}}/statistiche/academy?mese=2026-13
+Authorization: Bearer {{tokenReferente}}
+
+### Statistiche come dipendente (403)
+GET {{base}}/statistiche/academy
+Authorization: Bearer {{tokenDipendente}}
